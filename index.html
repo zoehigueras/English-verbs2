@@ -1,0 +1,371 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>English Verbs</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3f4f6;
+      margin: 0;
+      padding: 20px;
+      color: #222;
+    }
+
+    .app {
+      max-width: 430px;
+      margin: 20px auto;
+      background: white;
+      padding: 25px;
+      border-radius: 20px;
+      text-align: center;
+      box-shadow: 0 4px 15px #0001;
+    }
+
+    h1 {
+      color: #5146b8;
+      margin-top: 0;
+    }
+
+    select, input {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      border: 1px solid #ccc;
+      border-radius: 10px;
+      background: white;
+      margin-bottom: 15px;
+    }
+
+    .direction {
+      color: #5146b8;
+      font-weight: bold;
+      margin-top: 25px;
+    }
+
+    .verb {
+      font-size: 32px;
+      font-weight: bold;
+      margin: 25px 0;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      border: none;
+      border-radius: 10px;
+      background: #5146b8;
+      color: white;
+      margin-top: 8px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background: #aaa;
+      cursor: default;
+    }
+
+    .option {
+      background: #eeeaff;
+      color: #5146b8;
+      border: 2px solid transparent;
+      text-align: left;
+    }
+
+    .option.correct {
+      background: #d9f5e3;
+      color: #176b35;
+      border-color: #176b35;
+    }
+
+    .option.wrong {
+      background: #ffe0e0;
+      color: #a12626;
+      border-color: #a12626;
+    }
+
+    #result {
+      margin: 20px 0;
+      font-weight: bold;
+      min-height: 20px;
+    }
+
+    .score {
+      color: #666;
+      margin-top: 25px;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <h1>English Verbs</h1>
+
+    <label for="mode">Elige cómo quieres practicar:</label>
+
+    <select id="mode">
+      <option value="en-es">Inglés → Español</option>
+      <option value="es-en">Español → Inglés</option>
+      <option value="match">Relacionar verbos</option>
+    </select>
+
+    <p class="direction" id="direction"></p>
+
+    <div class="verb" id="verb"></div>
+
+    <div id="writing">
+      <input
+        id="answer"
+        type="text"
+        placeholder="Escribe la traducción"
+        autocomplete="off"
+      >
+
+      <button id="check">Comprobar</button>
+    </div>
+
+    <div id="matching" class="hidden"></div>
+
+    <p id="result"></p>
+
+    <button id="next" disabled>
+      Siguiente verbo
+    </button>
+
+    <p class="score" id="score">
+      Aciertos: 0 / 0
+    </p>
+  </div>
+
+  <script>
+    // Lista de verbos y traducciones
+    const verbs = [
+      { en: "To be", es: ["ser", "estar"] },
+      { en: "To have", es: ["tener"] },
+      { en: "To do", es: ["hacer"] },
+      { en: "To go", es: ["ir"] },
+      { en: "To make", es: ["hacer", "fabricar"] },
+      { en: "To take", es: ["tomar", "llevar"] },
+      { en: "To come", es: ["venir"] },
+      { en: "To see", es: ["ver"] },
+      { en: "To know", es: ["saber", "conocer"] },
+      { en: "To think", es: ["pensar"] },
+      { en: "To eat", es: ["comer"] },
+      { en: "To drink", es: ["beber"] },
+      { en: "To write", es: ["escribir"] },
+      { en: "To read", es: ["leer"] },
+      { en: "To speak", es: ["hablar"] },
+      { en: "To drive", es: ["conducir"] },
+      { en: "To sleep", es: ["dormir"] },
+      { en: "To buy", es: ["comprar"] },
+      { en: "To bring", es: ["traer"] },
+      { en: "To leave", es: ["salir", "dejar"] },
+      { en: "To run", es: ["correr"] },
+      { en: "To fly", es: ["volar"] },
+      { en: "To swim", es: ["nadar"] },
+      { en: "To learn", es: ["aprender"] },
+      { en: "To teach", es: ["enseñar"] },
+      { en: "To find", es: ["encontrar"] },
+      { en: "To lose", es: ["perder"] },
+      { en: "To open", es: ["abrir"] },
+      { en: "To close", es: ["cerrar"] },
+      { en: "To understand", es: ["entender"] }
+    ];
+
+    let current;
+    let mode = "en-es";
+    let correct = 0;
+    let total = 0;
+    let answered = false;
+
+    const modeSelect = document.getElementById("mode");
+    const verbElement = document.getElementById("verb");
+    const directionElement = document.getElementById("direction");
+    const answerInput = document.getElementById("answer");
+    const resultElement = document.getElementById("result");
+    const scoreElement = document.getElementById("score");
+    const writing = document.getElementById("writing");
+    const matching = document.getElementById("matching");
+    const checkButton = document.getElementById("check");
+    const nextButton = document.getElementById("next");
+
+    function normalize(text) {
+      return text
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/^to /, "");
+    }
+
+    function shuffle(array) {
+      return [...array].sort(() => Math.random() - 0.5);
+    }
+
+    function getTranslation(verb) {
+      return verb.es[0];
+    }
+
+    function nextQuestion() {
+      mode = modeSelect.value;
+      answered = false;
+
+      current = verbs[
+        Math.floor(Math.random() * verbs.length)
+      ];
+
+      resultElement.textContent = "";
+      answerInput.value = "";
+      checkButton.disabled = false;
+      nextButton.disabled = true;
+
+      writing.classList.toggle("hidden", mode === "match");
+      matching.classList.toggle("hidden", mode !== "match");
+
+      if (mode === "en-es") {
+        directionElement.textContent = "Inglés → Español";
+        verbElement.textContent = current.en;
+        answerInput.placeholder = "Escribe la traducción en español";
+      }
+
+      if (mode === "es-en") {
+        directionElement.textContent = "Español → Inglés";
+        verbElement.textContent = getTranslation(current);
+        answerInput.placeholder = "Escribe la traducción en inglés";
+      }
+
+      if (mode === "match") {
+        directionElement.textContent = "Relaciona el verbo con su traducción";
+        verbElement.textContent = current.en;
+        createOptions();
+      }
+
+      if (mode !== "match") {
+        answerInput.focus();
+      }
+    }
+
+    function checkAnswer() {
+      if (answered) return;
+
+      const userAnswer = normalize(answerInput.value);
+
+      if (!userAnswer) return;
+
+      let solutions;
+
+      if (mode === "en-es") {
+        solutions = current.es;
+      } else {
+        solutions = [current.en];
+      }
+
+      const isCorrect = solutions.some(
+        solution => normalize(solution) === userAnswer
+      );
+
+      showResult(isCorrect, solutions);
+    }
+
+    function createOptions() {
+      matching.innerHTML = "";
+
+      const otherVerbs = verbs.filter(
+        verb => verb !== current
+      );
+
+      const options = shuffle([
+        current,
+        ...shuffle(otherVerbs).slice(0, 3)
+      ]);
+
+      options.forEach(verb => {
+        const button = document.createElement("button");
+
+        button.className = "option";
+        button.textContent = getTranslation(verb);
+
+        button.onclick = () => {
+          if (answered) return;
+
+          const isCorrect = verb === current;
+
+          if (isCorrect) {
+            button.classList.add("correct");
+          } else {
+            button.classList.add("wrong");
+
+            [...matching.children].forEach(option => {
+              if (option.textContent === getTranslation(current)) {
+                option.classList.add("correct");
+              }
+            });
+          }
+
+          showResult(isCorrect, [getTranslation(current)]);
+        };
+
+        matching.appendChild(button);
+      });
+    }
+
+    function showResult(isCorrect, solutions) {
+      total++;
+
+      if (isCorrect) {
+        correct++;
+        resultElement.textContent = "¡Correcto! 🎉";
+        resultElement.style.color = "green";
+      } else {
+        resultElement.textContent =
+          "La respuesta correcta era: " + solutions.join(" / ");
+
+        resultElement.style.color = "crimson";
+      }
+
+      scoreElement.textContent =
+        `Aciertos: ${correct} / ${total}`;
+
+      answered = true;
+      checkButton.disabled = true;
+      nextButton.disabled = false;
+
+      [...matching.children].forEach(button => {
+        button.disabled = true;
+      });
+    }
+
+    checkButton.addEventListener("click", checkAnswer);
+
+    nextButton.addEventListener("click", nextQuestion);
+
+    answerInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        if (answered) {
+          nextQuestion();
+        } else {
+          checkAnswer();
+        }
+      }
+    });
+
+    modeSelect.addEventListener("change", () => {
+      nextQuestion();
+    });
+
+    nextQuestion();
+  </script>
+</body>
+</html>
